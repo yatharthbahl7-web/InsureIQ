@@ -2,6 +2,8 @@
 
 InsureIQ is a two-page Streamlit app that estimates medical charges using a scikit-learn regression model and lets you explore observed charges in the underlying dataset.
 
+**[Open the live app](https://insureiq-yb.streamlit.app/)**
+
 | Page | What you can do |
 | --- | --- |
 | **Cost Estimator** | Enter a profile and calculate BMI from height and weight in metric or US customary units, or enter BMI directly. See the estimated charges and how they vary with BMI. |
