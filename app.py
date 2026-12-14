@@ -30,7 +30,7 @@ def plot(fig):
 
 
 def profile_bmi():
-    mode = st.radio("BMI input", ["cm / kg", "ft / lb", "Enter BMI"], horizontal=True)
+    mode = st.radio("Measurements", ["cm / kg", "ft / lb", "Enter BMI"], horizontal=True)
     if mode == "Enter BMI":
         return st.number_input("Body mass index (BMI)", 0.01, value=27.50, step=0.1)
     if mode == "cm / kg":
@@ -62,43 +62,66 @@ def estimator():
         kids = b.selectbox("Children", range(6))
         region = st.selectbox("Region", REGIONS, format_func=str.title)
         smoker = st.radio("Smoker", ["No", "Yes"], horizontal=True)
-    with right.container(border=True):
+    with right:
+        st.html("""
+            <style>
+            .st-key-estimate {
+                background:
+                    radial-gradient(circle at 100% 0%, #ffffff14 0 22%, transparent 22.3%),
+                    radial-gradient(circle at 100% 0%, #ffffff0c 0 39%, transparent 39.3%),
+                    linear-gradient(115deg, #123550, #087a74);
+                border-radius: 1.25rem;
+                padding: clamp(1.3rem, 4vw, 2.4rem);
+            }
+            .st-key-estimate p, .st-key-estimate [data-testid="stMetricValue"] {
+                color: white;
+            }
+            .st-key-estimate [data-testid="stMetricValue"] {
+                font-size: clamp(2.6rem, 5vw, 4rem);
+                font-weight: 700;
+                line-height: 1.15;
+            }
+            </style>
+        """)
         if bmi is None:
-            st.warning("Enter a height greater than zero.")
+            st.warning("Enter a height greater than zero to see your estimate.")
             return
         low, high = data.bmi.min(), data.bmi.max()
         if not low <= bmi <= high:
-            st.metric("Body mass index", f"{bmi:.2f}")
-            st.warning(f"The dataset covers BMI values from {low:.2f} to {high:.2f}. "
-                       "Check your measurements and units. Estimates outside this range are unavailable.")
+            st.metric("Your BMI", f"{bmi:.2f}")
+            st.warning(f"Check your measurements and units. We can estimate charges "
+                       f"for a BMI between {low:.2f} and {high:.2f}.")
             return
-        # The saved pipeline creates age_squared and bmi_smoker internally.
-        frame = pd.DataFrame(dict(age=age, sex=sex, bmi=[bmi, *range(16, 54)],
-                                  children=kids, smoker=int(smoker == "Yes"), region=region))
-        frame["Estimate"] = pipeline().predict(frame)
-        cost = frame.Estimate.iloc[0]
-        a, b, c = st.columns(3)
-        a.metric("Estimated charges", f"${cost:,.0f}" if cost >= 0 else "Unavailable")
-        b.metric("Your BMI", f"{bmi:.2f}")
-        c.metric("Dataset median", f"${data.charges.median():,.0f}")
+
+        profile = pd.DataFrame([{
+            "age": age,
+            "sex": sex,
+            "bmi": bmi,
+            "children": kids,
+            "smoker": int(smoker == "Yes"),
+            "region": region,
+        }])
+        cost = pipeline().predict(profile)[0]
         if cost < 0:
-            st.warning("The model returned a negative value. It cannot reliably estimate this profile.")
-        st.divider()
-        st.subheader("How BMI affects the estimate")
-        curve = frame[frame.Estimate >= 0].sort_values("bmi")
-        fig = px.line(curve, x="bmi", y="Estimate", labels={"bmi": "BMI"},
-                      color_discrete_sequence=["#098783"])
-        if cost >= 0:
-            fig.add_scatter(x=[bmi], y=[cost], mode="markers", name="Your profile",
-                            marker=dict(size=13, color="#E27143"), showlegend=False)
-        fig.update_traces(hovertemplate="BMI %{x:.2f}<br>$%{y:,.0f}<extra></extra>")
-        plot(fig)
-        st.caption("Only BMI varies along the line. Negative predictions are omitted.")
-    st.info("This regression estimates recorded medical charges in USD. It cannot determine your premium or out-of-pocket costs.")
-    with st.expander("How the model works"):
-        st.write("The notebook fits linear regression with age squared and a BMI × smoking interaction. "
-                 "Sex and region are one-hot encoded. The saved model uses smoking only through its interaction with BMI. "
-                 "Individual charges can differ substantially from the estimate.")
+            st.warning("We can?t give a reliable estimate for these details.")
+            return
+
+        with st.container(key="estimate"):
+            st.metric("Estimated medical charges (USD)", f"${cost:,.0f}")
+            st.write(f"Age {age}  ?  BMI {bmi:.2f}  ?  {region.title()}")
+
+        with st.container(border=True):
+            st.subheader("What might you pay?")
+            st.write("This educational estimate covers medical charges. Your share depends "
+                     "on the care you receive and your insurance coverage.")
+            st.divider()
+            st.markdown("**Before your visit**")
+            st.markdown(
+                "- Ask your provider for a cost estimate for the services you expect.\n"
+                "- Check with your insurer that the provider is in your network.\n"
+                "- Ask how much of your deductible is left and what you?ll owe after that."
+            )
+            st.caption("For an insurance quote, contact your insurer directly.")
 
 
 def explorer():
